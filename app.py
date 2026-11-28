@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import os
 from streamlit_calendar import calendar  # LE NOUVEL OUTIL !
+from garminconnect import Garmin
 
 # 1. Configuration 
 st.set_page_config(page_title="Mon Running", page_icon="🏃‍♂️", layout="wide") # layout="wide" permet d'élargir la page pour que le calendrier prenne toute la place
@@ -36,83 +37,43 @@ menu = st.sidebar.radio("Où veux-tu aller ?", ["🏠 Accueil & Sorties", "📈 
 # 5. Affichage dynamique
 if menu == "🏠 Accueil & Sorties":
     st.title("🏃‍♂️ Mon App de Course à Pied")
-    st.write("Bienvenue sur mon tableau de bord personnel !")
-    st.header("📍 Mes dernières sorties")
-    st.dataframe(df, use_container_width=True)
-
-elif menu == "📈 Ma Progression":
-    st.title("📈 Ma Progression")
-    st.subheader("Distance parcourue")
-    st.line_chart(df, x="Date", y="Distance (km)")
-    st.subheader("Temps de course")
-    st.bar_chart(df, x="Date", y="Durée (min)")
-
-elif menu == "➕ Ajouter au planning":
-    st.title("➕ Ajouter au planning")
     
-    choix = st.radio("Que veux-tu planifier ?", ["🏃‍♂️ Un entraînement", "🏆 Une course (Compétition)"])
-    
-    if choix == "🏃‍♂️ Un entraînement":
-        with st.form("form_entrainement", clear_on_submit=True):
-            col1, col2 = st.columns(2)
-            with col1:
-                date_prevue = st.date_input("Date de la sortie")
-                type_course = st.selectbox("Type d'entraînement", ["Footing", "Fractionné", "Sortie Longue"])
-            with col2:
-                distance_prevue = st.number_input("Distance visée (km)", min_value=0.0, step=0.5)
-                objectif_temps = st.number_input("Objectif (minutes)", min_value=0, step=5)
-                
-            bouton_soumettre = st.form_submit_button("Planifier l'entraînement")
+    # 1. On vérifie si on est déjà connecté à Garmin dans la mémoire de l'app
+    if "garmin_client" not in st.session_state:
+        st.session_state.garmin_client = None
 
-        if bouton_soumettre:
-            nouvelle_ligne = pd.DataFrame({
-                "Date": [date_prevue.strftime("%Y-%m-%d")],
-                "Titre": ["-"],
-                "Type": [type_course],
-                "Terrain": ["-"],
-                "Distance (km)": [distance_prevue],
-                "D+ (m)": ["-"],
-                "Objectif (min)": [objectif_temps]
-            })
-            df_planning = pd.concat([df_planning, nouvelle_ligne], ignore_index=True)
-            df_planning.to_csv(FICHIER_CSV, index=False)
-            st.success("✅ Entraînement ajouté au planning !")
-
-    elif choix == "🏆 Une course (Compétition)":
-        terrain = st.selectbox("Quel type de terrain ?", ["Route", "Trail"])
+    # 2. Si on n'est PAS connecté, on affiche le formulaire Garmin
+    if st.session_state.garmin_client is None:
+        st.info("🔗 Connecte ton compte Garmin pour récupérer tes vraies données.")
         
-        with st.form("form_course", clear_on_submit=True):
-            titre_course = st.text_input("Nom de la course (ex: Marathon de Paris)")
-            col1, col2 = st.columns(2)
-            with col1:
-                date_prevue = st.date_input("Date de la course")
-                distance_prevue = st.number_input("Distance (km)", min_value=0.0, step=0.5)
-            with col2:
-                objectif_temps = st.number_input("Objectif (minutes)", min_value=0, step=5)
-                if terrain == "Trail":
-                    denivele = st.number_input("Dénivelé positif D+ (m)", min_value=0, step=50)
-                else:
-                    denivele = "-"
-                
-            bouton_soumettre = st.form_submit_button("Planifier la course")
-
-        if bouton_soumettre:
-            if titre_course == "":
-                st.error("⚠️ N'oublie pas de donner un nom à ta course !")
+        with st.form("form_garmin"):
+            email_garmin = st.text_input("Adresse e-mail Garmin")
+            mdp_garmin = st.text_input("Mot de passe Garmin", type="password")
+            bouton_connexion = st.form_submit_button("Se connecter à Garmin")
+            
+        if bouton_connexion:
+            if email_garmin and mdp_garmin:
+                try:
+                    # On tente la connexion
+                    client = Garmin(email_garmin, mdp_garmin)
+                    client.login()
+                    # Si ça marche, on le sauvegarde en mémoire
+                    st.session_state.garmin_client = client
+                    st.success("✅ Connexion réussie !")
+                    st.rerun() # On rafraîchit la page pour cacher le formulaire
+                except Exception as e:
+                    st.error("❌ Erreur de connexion. Vérifie tes identifiants ou ta connexion internet.")
             else:
-                nouvelle_ligne = pd.DataFrame({
-                    "Date": [date_prevue.strftime("%Y-%m-%d")],
-                    "Titre": [titre_course],
-                    "Type": ["Compétition"],
-                    "Terrain": [terrain],
-                    "Distance (km)": [distance_prevue],
-                    "D+ (m)": [denivele],
-                    "Objectif (min)": [objectif_temps]
-                })
-                df_planning = pd.concat([df_planning, nouvelle_ligne], ignore_index=True)
-                df_planning.to_csv(FICHIER_CSV, index=False)
-                st.success("✅ Course ajoutée au planning !")
-
+                st.warning("⚠️ Remplis les deux champs.")
+                
+    # 3. Si on EST connecté, on affiche l'accueil
+    else:
+        st.success("✅ Connecté à Garmin !")
+        if st.button("Se déconnecter de Garmin"):
+            st.session_state.garmin_client = None
+            st.rerun()
+            
+        st.write("Ici apparaîtront très bientôt tes vraies sorties, ta VO2max et tes prédictions de course !")
 
 # NOUVEAU CALENDRIER ICI
 elif menu == "📋 Mon Planning":
