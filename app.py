@@ -100,45 +100,56 @@ if menu == "🏠 Accueil & Sorties":
                     st.error(f"❌ Blocage Garmin. Détail technique : {e}")
         # Affichage du vrai tableau Garmin
         # --- NOUVEAU : LE TABLEAU DE BORD DES 3 SECONDES ---
+        # --- LE TABLEAU DE BORD DES 3 SECONDES (AVEC COMPTE À REBOURS) ---
         if not st.session_state.df_sorties.empty:
             st.header("⚡ Coup d'œil sur ma semaine")
             
-            # 1. Calcul du volume hebdomadaire
             aujourd_hui = pd.Timestamp.now().normalize()
-            debut_semaine = aujourd_hui - pd.Timedelta(days=aujourd_hui.dayofweek)
             
+            # 1. Calcul du volume hebdomadaire
+            debut_semaine = aujourd_hui - pd.Timedelta(days=aujourd_hui.dayofweek)
             df_g = st.session_state.df_sorties.copy()
             df_g["Date_dt"] = pd.to_datetime(df_g["Date"])
             km_cette_semaine = df_g[df_g["Date_dt"] >= debut_semaine]["Distance (km)"].sum()
-            
-            # Tu peux modifier ton objectif kilométrique ici (ex: 40 km)
             objectif_hebdo = 40.0 
             
-            # 2. Recherche de la prochaine séance dans le planning
+            # 2. Préparation du planning
             df_p = df_planning.copy()
             df_p["Date_dt"] = pd.to_datetime(df_p["Date"])
-            prochaines = df_p[df_p["Date_dt"] >= aujourd_hui].sort_values("Date_dt")
             
-            # 3. Affichage en deux colonnes
+            # 3. Le Compte à Rebours (Recherche de la prochaine Compétition)
+            df_comp = df_p[df_p["Type"] == "Compétition"]
+            prochaines_comp = df_comp[df_comp["Date_dt"] >= aujourd_hui].sort_values("Date_dt")
+            
+            if not prochaines_comp.empty:
+                prochaine_course = prochaines_comp.iloc[0]
+                jours_restants = (prochaine_course["Date_dt"] - aujourd_hui).days
+                
+                if jours_restants == 0:
+                    st.error(f"🔥 C'est le grand jour : **{prochaine_course['Titre']}** ! Donne tout ! 🔥")
+                else:
+                    st.warning(f"🏁 **J-{jours_restants}** avant l'objectif : **{prochaine_course['Titre']}** !")
+            
+            # 4. Affichage des deux colonnes (Volume et Prochaine séance)
+            prochaines_seances = df_p[df_p["Date_dt"] >= aujourd_hui].sort_values("Date_dt")
             col1, col2 = st.columns(2)
             
             with col1:
                 st.subheader("🏃‍♂️ Volume Hebdo")
                 st.metric(label="Kilomètres courus (depuis lundi)", value=f"{km_cette_semaine:.1f} km", delta=f"Objectif : {objectif_hebdo} km", delta_color="off")
-                # Barre de progression qui se remplit
                 progression = min(km_cette_semaine / objectif_hebdo, 1.0)
                 st.progress(progression)
                 
             with col2:
                 st.subheader("🔜 Prochaine séance")
-                if not prochaines.empty:
-                    prochaine = prochaines.iloc[0]
+                if not prochaines_seances.empty:
+                    prochaine = prochaines_seances.iloc[0]
                     date_fmt = prochaine["Date_dt"].strftime("%d/%m")
-                    st.info(f"📅 **{date_fmt}** : {prochaine['Type']} ({prochaine['Distance (km)']} km)\n\n🎯 Objectif : {prochaine['Objectif (min)']} min\n\n📌 Détail : {prochaine['Titre']}")
+                    st.info(f"📅 **{date_fmt}** : {prochaine['Type']} ({prochaine['Distance (km)']} km)\n\n🎯 Objectif : {prochaine['Objectif (min)']} min")
                 else:
-                    st.success("😴 Ton planning est vide. Place à la récupération (ou va dans 'Ajouter au planning') !")
+                    st.success("😴 Ton planning est vide. Place à la récupération !")
 
-            st.write("---") # Ligne de séparation
+            st.write("---") 
             
             # Affichage du vrai tableau Garmin complet en dessous
             st.subheader("📍 Historique de mes sorties")
