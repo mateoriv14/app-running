@@ -31,7 +31,12 @@ if os.path.exists(FICHIER_CSV):
     df_planning = df_planning.fillna("-") 
 else:
     df_planning = pd.DataFrame(columns=["Date", "Titre", "Type", "Terrain", "Distance (km)", "D+ (m)", "Objectif (min)"])
-
+# 4b. Chargement des données de sensations (RPE)
+FICHIER_RPE = "rpe_sensations.csv"
+if os.path.exists(FICHIER_RPE):
+    df_rpe = pd.read_csv(FICHIER_RPE)
+else:
+    df_rpe = pd.DataFrame(columns=["Date", "RPE", "Ressenti"])
 # 5. Le Menu de Navigation 
 st.sidebar.title("🏃‍♂️ Menu")
 menu = st.sidebar.radio("Où veux-tu aller ?", ["🏠 Accueil & Sorties", "📈 Ma Progression", "➕ Ajouter au planning", "📋 Mon Planning"])
@@ -138,7 +143,30 @@ if menu == "🏠 Accueil & Sorties":
             # Affichage du vrai tableau Garmin complet en dessous
             st.subheader("📍 Historique de mes sorties")
             st.dataframe(st.session_state.df_sorties, use_container_width=True)
-
+    # --- NOUVEAU : FORMULAIRE DE SENSATIONS (RPE) ---
+        if not st.session_state.df_sorties.empty:
+            st.write("---")
+            st.subheader("🧠 Noter ma dernière sortie")
+            
+            liste_dates = st.session_state.df_sorties["Date"].tolist()
+            liste_titres = st.session_state.df_sorties["Titre"].tolist()
+            options_sorties = [f"{d} - {t}" for d, t in zip(liste_dates, liste_titres)]
+            
+            with st.form("form_rpe", clear_on_submit=True):
+                sortie_choisie = st.selectbox("Sélectionne la sortie à noter :", options_sorties)
+                note_rpe = st.slider("Note d'effort (1 = Balade tranquille, 10 = Épuisement total)", 1, 10, 5)
+                ressenti = st.selectbox("Comment te sentais-tu ?", ["Aérien / Excellentes jambes", "Normal", "Lourd / Jambes dures", "Douleurs / Courbatures"])
+                bouton_rpe = st.form_submit_button("Enregistrer ma sensation")
+                
+            if bouton_rpe:
+                date_choisie = sortie_choisie.split(" - ")[0] # On extrait juste la date
+                # On supprime l'ancienne note si elle existait pour éviter les doublons
+                df_rpe = df_rpe[df_rpe["Date"] != date_choisie]
+                nouvelle_sensation = pd.DataFrame({"Date": [date_choisie], "RPE": [note_rpe], "Ressenti": [ressenti]})
+                df_rpe = pd.concat([df_rpe, nouvelle_sensation], ignore_index=True)
+                df_rpe.to_csv(FICHIER_RPE, index=False)
+                st.success("✅ Sensation enregistrée !")
+                st.rerun()
 elif menu == "📈 Ma Progression":
     st.title("📈 Ma Progression")
     
@@ -225,6 +253,30 @@ elif menu == "📈 Ma Progression":
             
             st.subheader("❤️ FC Moyenne par semaine")
             st.line_chart(df_hebdo, x="Semaine", y="FC Moyenne")
+    # --- NOUVEAU : CROISEMENT RPE / GARMIN ---
+            st.write("---")
+            st.subheader("🧠 Suivi de la fatigue (Surentraînement)")
+            st.info("Croisement de tes données Garmin (Fréquence Cardiaque) avec ton ressenti humain (RPE).")
+            
+            # On fusionne les sorties Garmin et tes notes RPE grâce à la date de la course
+            df_fatigue = pd.merge(st.session_state.df_sorties, df_rpe, on="Date", how="inner")
+            
+            if not df_fatigue.empty:
+                df_fatigue = df_fatigue.sort_values(by="Date")
+                df_graphique = df_fatigue.set_index("Date")
+                
+                col_f1, col_f2 = st.columns(2)
+                with col_f1:
+                    st.write("**Évolution de l'effort perçu (RPE 1-10)**")
+                    st.bar_chart(df_graphique["RPE"])
+                with col_f2:
+                    st.write("**Fréquence Cardiaque Moyenne (BPM)**")
+                    st.line_chart(df_graphique["FC Moyenne"], color="#FF4B4B")
+                    
+                # Tableau récapitulatif avec les commentaires
+                st.dataframe(df_fatigue[["Date", "Titre", "RPE", "Ressenti", "FC Moyenne"]], use_container_width=True)
+            else:
+                st.warning("Ajoute des notes de sensations dans 'Accueil & Sorties' pour générer ton profil de fatigue !")
 elif menu == "➕ Ajouter au planning":
     st.title("➕ Ajouter au planning")
     choix = st.radio("Que veux-tu planifier ?", ["🏃‍♂️ Un entraînement", "🏆 Une course (Compétition)"])
