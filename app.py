@@ -3,6 +3,11 @@ import pandas as pd
 import os
 from streamlit_calendar import calendar
 from garminconnect import Garmin
+@st.cache_resource
+def connecter_garmin(email, mdp):
+    client = Garmin(email, mdp)
+    client.login()
+    return client
 
 # 1. Configuration 
 st.set_page_config(page_title="Mon Running", page_icon="🏃‍♂️", layout="wide")
@@ -46,13 +51,12 @@ if menu == "🏠 Accueil & Sorties":
         if bouton_connexion:
             if email_garmin and mdp_garmin:
                 try:
-                    client = Garmin(email_garmin, mdp_garmin)
-                    client.login()
+                    client = connecter_garmin(email_garmin, mdp_garmin)
                     st.session_state.garmin_client = client
                     st.success("✅ Connexion réussie !")
                     st.rerun() 
                 except Exception as e:
-                    st.error("❌ Erreur de connexion. Vérifie tes identifiants.")
+                    st.error(f"❌ Blocage Garmin. Détail technique : {e}")
             else:
                 st.warning("⚠️ Remplis les deux champs.")
                 
@@ -87,8 +91,8 @@ if menu == "🏠 Accueil & Sorties":
                     st.session_state.df_sorties = pd.DataFrame(liste_courses)
                     st.rerun() # On rafraîchit pour afficher le tableau
                 except Exception as e:
-                    st.error("❌ Impossible de récupérer les activités.")
-        
+                # On affiche la VRAIE erreur envoyée par Garmin
+                    st.error(f"❌ Blocage Garmin. Détail technique : {e}")
         # Affichage du vrai tableau Garmin
         if not st.session_state.df_sorties.empty:
             st.header("📍 Mes dernières sorties Garmin")
@@ -98,35 +102,89 @@ if menu == "🏠 Accueil & Sorties":
 elif menu == "📈 Ma Progression":
     st.title("📈 Ma Progression")
     
-    if not st.session_state.df_sorties.empty:
-        # 1. On prépare les dates
-        df_prog = st.session_state.df_sorties.copy()
-        df_prog["Date"] = pd.to_datetime(df_prog["Date"])
-        
-        # 2. On crée une étiquette de semaine (ex: "2023 - S42")
-        df_prog["Semaine"] = df_prog["Date"].dt.strftime("%Y - S%V")
-        
-        # 3. On regroupe tout par semaine ! (Somme pour km/temps, Moyenne pour FC)
-        df_hebdo = df_prog.groupby("Semaine").agg({
-            "Distance (km)": "sum",
-            "Durée (min)": "sum",
-            "FC Moyenne": "mean"
-        }).reset_index()
-        
-        # 4. On trie chronologiquement
-        df_hebdo = df_hebdo.sort_values(by="Semaine")
-        
-        st.subheader("📏 Volume de Distance (km / semaine)")
-        st.bar_chart(df_hebdo, x="Semaine", y="Distance (km)")
-        
-        st.subheader("⏱️ Volume de Temps (min / semaine)")
-        st.bar_chart(df_hebdo, x="Semaine", y="Durée (min)")
-        
-        st.subheader("❤️ FC Moyenne par semaine")
-        st.line_chart(df_hebdo, x="Semaine", y="FC Moyenne")
-    else:
+    # 1. On vérifie si on est connecté à Garmin
+    if st.session_state.garmin_client is None:
         st.info("⚠️ Va sur l'onglet 'Accueil & Sorties' pour connecter ton compte Garmin d'abord !")
+    else:
+        # --- NOUVEAU : Les 5 compteurs de niveau en haut ---
+        st.subheader("🔥 Ma Condition Physique")
+        with st.spinner("⏳ Récupération de ta VO2Max et de tes prédictions..."):
+            try:
+                aujourd_hui = pd.Timestamp.now().strftime("%Y-%m-%d")
+                
+                # A. Récupération des Prédictions en PREMIER
+                predictions = st.session_state.garmin_client.get_race_predictions()
+                data_pred = {}
+                if isinstance(predictions, list) and len(predictions) > 0:
+                    data_pred = predictions[0]
+                elif isinstance(predictions, dict):
+                    data_pred = predictions
+                
+                # B. Récupération de la VO2 Max (avec triple sécurité)
+                max_metrics = st.session_state.garmin_client.get_max_metrics(aujourd_hui)
+                data_vo2 = {}
+                if isinstance(max_metrics, list) and len(max_metrics) > 0:
+                    data_vo2 = max_metrics[0]
+                elif isinstance(max_metrics, dict):
+                    data_vo2 = max_metrics
 
+                # On fouille partout où Garmin pourrait l'avoir rangée :
+                vo2_val = (
+                    data_vo2.get("vo2MaxPreciseValue") or 
+                    data_vo2.get("vo2MaxValue") or 
+                    data_pred.get("vo2Max")
+                )
+                
+                vo2max_texte = str(round(float(vo2_val), 1)) if vo2_val else "--"
+
+                # C. Formatage des temps 
+                def formater_temps(secondes):
+                    if not secondes: return "--:--"
+                    h = int(secondes // 3600)
+                    m = int((secondes % 3600) // 60)
+                    s = int(secondes % 60)
+                    if h > 0:
+                        return f"{h}h {m:02d}m {s:02d}s"
+                    return f"{m}m {s:02d}s"
+
+                temps_5k = formater_temps(data_pred.get("time5K"))
+                temps_10k = formater_temps(data_pred.get("time10K"))
+                temps_semi = formater_temps(data_pred.get("timeHalfMarathon"))
+                temps_marathon = formater_temps(data_pred.get("timeMarathon"))            
+                # C. Affichage
+                col1, col2, col3, col4, col5 = st.columns(5)
+                col1.metric("VO2 Max 🫁", vo2max_texte)
+                col2.metric("🎯 5 km", temps_5k)
+                col3.metric("🎯 10 km", temps_10k)
+                col4.metric("🎯 Semi", temps_semi)
+                col5.metric("🎯 Marathon", temps_marathon)
+                
+            except Exception as e:
+                # ICI : On affiche la VRAIE erreur pour savoir ce qui cloche !
+                st.warning(f"Impossible de récupérer les données Garmin. Détail technique : {e}")
+        st.write("---") # Ligne de séparation esthétique
+        
+        # --- Les Graphiques par semaine que tu as déjà ---
+        if not st.session_state.df_sorties.empty:
+            df_prog = st.session_state.df_sorties.copy()
+            df_prog["Date"] = pd.to_datetime(df_prog["Date"])
+            df_prog["Semaine"] = df_prog["Date"].dt.strftime("%Y - S%V")
+            
+            df_hebdo = df_prog.groupby("Semaine").agg({
+                "Distance (km)": "sum",
+                "Durée (min)": "sum",
+                "FC Moyenne": "mean"
+            }).reset_index()
+            df_hebdo = df_hebdo.sort_values(by="Semaine")
+            
+            st.subheader("📏 Volume de Distance (km / semaine)")
+            st.bar_chart(df_hebdo, x="Semaine", y="Distance (km)")
+            
+            st.subheader("⏱️ Volume de Temps (min / semaine)")
+            st.bar_chart(df_hebdo, x="Semaine", y="Durée (min)")
+            
+            st.subheader("❤️ FC Moyenne par semaine")
+            st.line_chart(df_hebdo, x="Semaine", y="FC Moyenne")
 elif menu == "➕ Ajouter au planning":
     st.title("➕ Ajouter au planning")
     choix = st.radio("Que veux-tu planifier ?", ["🏃‍♂️ Un entraînement", "🏆 Une course (Compétition)"])
