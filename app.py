@@ -3,7 +3,11 @@ import pandas as pd
 
 # Configuration de la page (onglet du navigateur)
 st.set_page_config(page_title="Mon Running", page_icon="🏃‍♂️")
-
+mot_de_passe = st.text_input("🔐 Mot de passe pour accéder à l'application :", type="password")
+# 3. Vérification (Remplace "MateoRunning2004" par le mot de passe que tu veux)
+if mot_de_passe != "MateoRunning2004":
+    st.warning("Accès restreint. Veuillez entrer le bon mot de passe.")
+    st.stop() # C'est cette ligne magique qui empêche d'afficher la suite du site
 # Titre principal
 st.title("🏃‍♂️ Mon App de Course à Pied")
 
