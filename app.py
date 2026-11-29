@@ -79,13 +79,15 @@ else:
 # ==========================================
 # 4. BARRE DE NAVIGATION LATÉRALE (XXL)
 # ==========================================
+# ==========================================
+# 4. BARRE DE NAVIGATION LATÉRALE (XXL)
+# ==========================================
 st.sidebar.title("🏃‍♂️ Menu")
 menu = st.sidebar.radio(
     "Où veux-tu aller ?", 
-    ["🏠 Accueil", "📈 Évolution", "➕ Planifier", "📋 Planning"],
+    ["🏠 Accueil", "📈 Évolution", "➕ Planifier", "📋 Planning", "🏔️ Inspirations Trail"],
     label_visibility="collapsed"
 )
-
 # ==========================================
 # 5. LOGIQUE DES PAGES
 # ==========================================
@@ -333,3 +335,67 @@ elif menu == "📋 Planning":
         st.dataframe(df_planning, use_container_width=True)
     else:
         st.info("Ton calendrier est vide.")
+# ----------------------------------
+# PAGE 5 : INSPIRATIONS TRAIL (VERCORS)
+# ----------------------------------
+elif menu == "🏔️ Inspirations Trail":
+    st.title("🏔️ Inspirations : Objectif Vercors")
+    st.info("Sélection de la semaine ! Voici 3 courses mythiques autour de Villard-de-Lans, idéales pour un objectif dans ~3 mois.")
+    
+    import random
+    
+    # Base de données locale des meilleurs trails du plateau
+    trails_vercors = [
+        {"Nom": "Ultra Trail du Vercors (UTV)", "Lieu": "Méaudre / Autrans", "Distances": "85km, 42km", "Dist_defaut": 42},
+        {"Nom": "Trail de la Fleur du Roy", "Lieu": "Corrençon-en-Vercors", "Distances": "15km, 25km", "Dist_defaut": 15},
+        {"Nom": "Trail des Arêtes", "Lieu": "Corrençon-en-Vercors", "Distances": "35km", "Dist_defaut": 35},
+        {"Nom": "Vercors Quest", "Lieu": "Villard-de-Lans", "Distances": "55km, 20km", "Dist_defaut": 20},
+        {"Nom": "Trail du Pic Saint-Michel", "Lieu": "Lans-en-Vercors", "Distances": "12km, 25km", "Dist_defaut": 25},
+        {"Nom": "Cross de la Moucherolle", "Lieu": "Villard-de-Lans", "Distances": "14km", "Dist_defaut": 14},
+        {"Nom": "Trail du Moucherotte", "Lieu": "Lans-en-Vercors", "Distances": "15km, 30km", "Dist_defaut": 15},
+        {"Nom": "Foulée Blanche Trail", "Lieu": "Autrans", "Distances": "10km, 20km", "Dist_defaut": 20},
+        {"Nom": "Trail des Murailles", "Lieu": "Saint-Martin-en-Vercors", "Distances": "22km", "Dist_defaut": 22},
+        {"Nom": "Trail de l'Aigle", "Lieu": "Lans-en-Vercors", "Distances": "26km", "Dist_defaut": 26}
+    ]
+    
+    # 1. On fige le hasard sur le numéro de la semaine actuelle
+    semaine_actuelle = pd.Timestamp.now().isocalendar().week
+    annee_actuelle = pd.Timestamp.now().year
+    
+    random.seed(f"{annee_actuelle}-{semaine_actuelle}")
+    selection = random.sample(trails_vercors, 3)
+    
+    # 2. Affichage des 3 courses
+    aujourd_hui = pd.Timestamp.now().normalize()
+    
+    for i, course in enumerate(selection):
+        # On simule une date à ~3 mois (entre 80 et 100 jours)
+        jours_plus = random.randint(80, 100)
+        date_course = aujourd_hui + pd.Timedelta(days=jours_plus)
+        
+        with st.container():
+            st.subheader(f"🌲 {course['Nom']}")
+            col1, col2 = st.columns([2, 1])
+            
+            with col1:
+                st.write(f"📍 **Lieu :** {course['Lieu']}")
+                st.write(f"📏 **Formats :** {course['Distances']}")
+            with col2:
+                st.metric(label="Date ciblée", value=date_course.strftime("%d/%m/%Y"), delta=f"Dans {jours_plus} jours", delta_color="off")
+            
+            # Bouton magique pour l'ajouter directement à ton planning
+            if st.button(f"➕ Ajouter au planning (Format {course['Dist_defaut']}km)", key=f"btn_trail_{i}"):
+                nouveau = pd.DataFrame({
+                    "Date": [date_course.strftime("%Y-%m-%d")], 
+                    "Titre": [course['Nom']], 
+                    "Type": ["Compétition"], 
+                    "Terrain": ["Trail"], 
+                    "Distance (km)": [course['Dist_defaut']], 
+                    "D+ (m)": ["-"], 
+                    "Objectif (min)": [0]
+                })
+                df_planning = pd.concat([df_planning, nouveau], ignore_index=True)
+                df_planning.to_csv(FICHIER_CSV, index=False)
+                st.success(f"✅ {course['Nom']} ajouté à ton calendrier !")
+        
+        st.write("---")
