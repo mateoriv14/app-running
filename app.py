@@ -336,84 +336,109 @@ elif menu == "📋 Planning":
     else:
         st.info("Ton calendrier est vide.")
 # ----------------------------------
-# PAGE 5 : INSPIRATIONS TRAIL (ALPES)
+# PAGE 5 : INSPIRATIONS TRAIL & UTMB
 # ----------------------------------
 elif menu == "🏔️ Inspirations Trail":
-    st.title("🏔️ Inspirations : Objectif Isère")
-    st.info("Sélection de la semaine ! Voici 3 courses mythiques autour de Grenoble. L'application calcule automatiquement leur prochaine période.")
+    st.title("🏔️ Inspirations & Objectifs")
+    
+    # Création de deux sous-onglets dans la page
+    tab_local, tab_utmb = st.tabs(["🌲 Trails Locaux (Isère)", "🌍 Circuit UTMB (Europe)"])
     
     import random
-    
-    # Base de données avec les VRAIS mois d'organisation (sans les liens web)
-    trails_bdd = [
-        # --- VERCORS ---
-        {"Nom": "Ultra Trail du Vercors (UTV)", "Lieu": "Méaudre", "Distances": "85km, 42km", "Dist_defaut": 42, "Mois": 9, "Mois_txt": "Septembre"},
-        {"Nom": "Trail de la Fleur du Roy", "Lieu": "Corrençon", "Distances": "14km, 24km", "Dist_defaut": 14, "Mois": 5, "Mois_txt": "Mai"},
-        {"Nom": "Trail des Murailles", "Lieu": "Saint-Martin", "Distances": "22km", "Dist_defaut": 22, "Mois": 5, "Mois_txt": "Mai"},
-        {"Nom": "Course de la Résistance", "Lieu": "Massif du Vercors", "Distances": "8km, 30km", "Dist_defaut": 30, "Mois": 5, "Mois_txt": "Mai"},
-        
-        # --- CHARTREUSE ---
-        {"Nom": "Trail du Grand Duc", "Lieu": "Massif de la Chartreuse", "Distances": "70km, 39km, 27km", "Dist_defaut": 39, "Mois": 6, "Mois_txt": "Juin"},
-        {"Nom": "Trail des 3 Couvents", "Lieu": "St-Laurent-du-Pont", "Distances": "13km, 24km, 50km", "Dist_defaut": 24, "Mois": 5, "Mois_txt": "Mai"},
-        
-        # --- TRIÈVES & SUD ISÈRE ---
-        {"Nom": "Passerelles du Monteynard", "Lieu": "Treffort (Trièves)", "Distances": "16km, 27km, 40km, 65km", "Dist_defaut": 27, "Mois": 7, "Mois_txt": "Juillet"},
-        {"Nom": "Taillefer Trail Fest", "Lieu": "La Morte (Taillefer)", "Distances": "21km, 50km", "Dist_defaut": 21, "Mois": 7, "Mois_txt": "Juillet"},
-        
-        # --- BELLEDONNE & GRENOBLE ---
-        {"Nom": "L'Échappée Belle", "Lieu": "Traversée de Belledonne", "Distances": "40km, 85km, 149km", "Dist_defaut": 40, "Mois": 8, "Mois_txt": "Août"},
-        {"Nom": "Ut4M", "Lieu": "Grenoble (4 Massifs)", "Distances": "20km, 40km, 100km, 160km", "Dist_defaut": 40, "Mois": 7, "Mois_txt": "Juillet"},
-        {"Nom": "Trail Grenoble Vizille", "Lieu": "Grenoble / Vizille", "Distances": "20km, 30km", "Dist_defaut": 20, "Mois": 4, "Mois_txt": "Avril"},
-        {"Nom": "Uriage Trail Belledonne", "Lieu": "Uriage-les-Bains", "Distances": "12km, 23km, 42km", "Dist_defaut": 23, "Mois": 9, "Mois_txt": "Septembre"}
-    ]
-    
-    # 1. Tirage de la semaine
-    semaine_actuelle = pd.Timestamp.now().isocalendar().week
-    annee_actuelle = pd.Timestamp.now().year
-    
-    random.seed(f"{annee_actuelle}-{semaine_actuelle}")
-    selection = random.sample(trails_bdd, 3)
-    
     aujourd_hui = pd.Timestamp.now().normalize()
-    
-    # 2. Affichage avec calcul intelligent des dates
-    for i, course in enumerate(selection):
-        mois_course = course["Mois"]
-        annee_course = aujourd_hui.year
+    annee_actuelle = aujourd_hui.year
+    semaine_actuelle = aujourd_hui.isocalendar().week
+
+    # ==========================================
+    # ONGLET 1 : TRAILS LOCAUX
+    # ==========================================
+    with tab_local:
+        st.info("Sélection de la semaine ! Voici 3 courses mythiques autour de Grenoble.")
         
-        # Si le mois de la course est déjà passé cette année, on cible l'année prochaine
-        if mois_course < aujourd_hui.month:
-            annee_course += 1
-            
-        # On définit une date approximative (le 15 du mois habituel)
-        date_approx = pd.Timestamp(year=annee_course, month=mois_course, day=15)
-        jours_restants = (date_approx - aujourd_hui).days
+        trails_bdd = [
+            {"Nom": "Ultra Trail du Vercors (UTV)", "Lieu": "Méaudre", "Distances": "85km, 42km", "Dist_defaut": 42, "Mois": 9, "Mois_txt": "Septembre"},
+            {"Nom": "Trail de la Fleur du Roy", "Lieu": "Corrençon", "Distances": "14km, 24km", "Dist_defaut": 14, "Mois": 5, "Mois_txt": "Mai"},
+            {"Nom": "Trail des Murailles", "Lieu": "Saint-Martin", "Distances": "22km", "Dist_defaut": 22, "Mois": 5, "Mois_txt": "Mai"},
+            {"Nom": "Course de la Résistance", "Lieu": "Massif du Vercors", "Distances": "8km, 30km", "Dist_defaut": 30, "Mois": 5, "Mois_txt": "Mai"},
+            {"Nom": "Trail du Grand Duc", "Lieu": "Massif de la Chartreuse", "Distances": "70km, 39km, 27km", "Dist_defaut": 39, "Mois": 6, "Mois_txt": "Juin"},
+            {"Nom": "Trail des 3 Couvents", "Lieu": "St-Laurent-du-Pont", "Distances": "13km, 24km, 50km", "Dist_defaut": 24, "Mois": 5, "Mois_txt": "Mai"},
+            {"Nom": "Passerelles du Monteynard", "Lieu": "Treffort (Trièves)", "Distances": "16km, 27km, 40km, 65km", "Dist_defaut": 27, "Mois": 7, "Mois_txt": "Juillet"},
+            {"Nom": "Taillefer Trail Fest", "Lieu": "La Morte (Taillefer)", "Distances": "21km, 50km", "Dist_defaut": 21, "Mois": 7, "Mois_txt": "Juillet"},
+            {"Nom": "L'Échappée Belle", "Lieu": "Traversée de Belledonne", "Distances": "40km, 85km, 149km", "Dist_defaut": 40, "Mois": 8, "Mois_txt": "Août"},
+            {"Nom": "Ut4M", "Lieu": "Grenoble (4 Massifs)", "Distances": "20km, 40km, 100km, 160km", "Dist_defaut": 40, "Mois": 7, "Mois_txt": "Juillet"},
+            {"Nom": "Trail Grenoble Vizille", "Lieu": "Grenoble / Vizille", "Distances": "20km, 30km", "Dist_defaut": 20, "Mois": 4, "Mois_txt": "Avril"},
+            {"Nom": "Uriage Trail Belledonne", "Lieu": "Uriage-les-Bains", "Distances": "12km, 23km, 42km", "Dist_defaut": 23, "Mois": 9, "Mois_txt": "Septembre"}
+        ]
         
-        with st.container():
-            st.subheader(f"🌲 {course['Nom']}")
-            col1, col2 = st.columns([2, 1])
+        random.seed(f"{annee_actuelle}-{semaine_actuelle}")
+        selection_locale = random.sample(trails_bdd, 3)
+        
+        for i, course in enumerate(selection_locale):
+            mois_course = course["Mois"]
+            annee_course = annee_actuelle if mois_course >= aujourd_hui.month else annee_actuelle + 1
+            date_approx = pd.Timestamp(year=annee_course, month=mois_course, day=15)
             
-            with col1:
-                st.write(f"📍 **Lieu :** {course['Lieu']}")
-                st.write(f"📏 **Formats :** {course['Distances']}")
+            with st.container():
+                st.subheader(f"🌲 {course['Nom']}")
+                col1, col2 = st.columns([2, 1])
+                with col1:
+                    st.write(f"📍 **Lieu :** {course['Lieu']} | 📏 **Formats :** {course['Distances']}")
+                with col2:
+                    st.metric(label="Période", value=f"Mi-{course['Mois_txt']} {annee_course}", delta=f"Dans ~{(date_approx - aujourd_hui).days} jours", delta_color="off")
                 
-            with col2:
-                # Affichage de la vraie période au lieu d'une date bidon
-                st.metric(label="Période estimée", value=f"Mi-{course['Mois_txt']} {annee_course}", delta=f"Dans ~{jours_restants} jours", delta_color="off")
-            
-            # Bouton d'ajout au planning (il ajoute la date approximative)
-            if st.button(f"➕ Pré-planifier le {date_approx.strftime('%d/%m/%Y')} (Format {course['Dist_defaut']}km)", key=f"btn_trail_{i}"):
-                nouveau = pd.DataFrame({
-                    "Date": [date_approx.strftime("%Y-%m-%d")], 
-                    "Titre": [course['Nom']], 
-                    "Type": ["Compétition"], 
-                    "Terrain": ["Trail"], 
-                    "Distance (km)": [course['Dist_defaut']], 
-                    "D+ (m)": ["-"], 
-                    "Objectif (min)": [0]
-                })
-                df_planning = pd.concat([df_planning, nouveau], ignore_index=True)
-                df_planning.to_csv(FICHIER_CSV, index=False)
-                st.success(f"✅ Objectif ajouté ! Tu pourras corriger la date exacte dans ton planning plus tard.")
+                if st.button(f"➕ Pré-planifier ({course['Dist_defaut']}km)", key=f"btn_loc_{i}"):
+                    nouveau = pd.DataFrame({"Date": [date_approx.strftime("%Y-%m-%d")], "Titre": [course['Nom']], "Type": ["Compétition"], "Terrain": ["Trail"], "Distance (km)": [course['Dist_defaut']], "D+ (m)": ["-"], "Objectif (min)": [0]})
+                    df_planning = pd.concat([df_planning, nouveau], ignore_index=True)
+                    df_planning.to_csv(FICHIER_CSV, index=False)
+                    st.success(f"✅ Objectif ajouté !")
+            st.write("---")
+
+    # ==========================================
+    # ONGLET 2 : CIRCUIT UTMB WORLD SERIES
+    # ==========================================
+    with tab_utmb:
+        st.info("Objectif Running Stones 💎 ! Les événements officiels by UTMB en France, Suisse, Italie et Espagne pour accéder aux finales de Chamonix.")
         
-        st.write("---")
+        utmb_bdd = [
+            # FRANCE
+            {"Nom": "Trail Alsace Grand Est", "Pays": "🇫🇷 France", "Lieu": "Obernai", "Mois": 5, "Mois_txt": "Mai", "Statut": "🟢 Inscriptions ouvertes", "Distances": "34km, 50km, 100km, 100M", "Dist_defaut": 50},
+            {"Nom": "Trail du Saint-Jacques", "Pays": "🇫🇷 France", "Lieu": "Le Puy-en-Velay", "Mois": 6, "Mois_txt": "Juin", "Statut": "🟢 Inscriptions ouvertes", "Distances": "20km, 50km, 80km, 100km", "Dist_defaut": 50},
+            {"Nom": "Restonica Trail", "Pays": "🇫🇷 France", "Lieu": "Corse", "Mois": 7, "Mois_txt": "Juillet", "Statut": "🟢 Inscriptions ouvertes", "Distances": "33km, 69km, 110km", "Dist_defaut": 69},
+            {"Nom": "Nice Côte d'Azur", "Pays": "🇫🇷 France", "Lieu": "Nice", "Mois": 9, "Mois_txt": "Septembre", "Statut": "🟠 Ouverture des inscriptions : Décembre", "Distances": "20km, 50km, 100km, 100M", "Dist_defaut": 50},
+            {"Nom": "Ultra-Trail du Mont Ventoux", "Pays": "🇫🇷 France", "Lieu": "Malaucène", "Mois": 4, "Mois_txt": "Avril", "Statut": "🔴 Inscriptions généralement complètes vite", "Distances": "20km, 50km, 100km", "Dist_defaut": 50},
+            # SUISSE
+            {"Nom": "Trail Verbier St-Bernard", "Pays": "🇨🇭 Suisse", "Lieu": "Verbier", "Mois": 7, "Mois_txt": "Juillet", "Statut": "🟢 Inscriptions ouvertes", "Distances": "26km, 42km, 76km, 140km", "Dist_defaut": 42},
+            {"Nom": "Eiger Ultra-Trail", "Pays": "🇨🇭 Suisse", "Lieu": "Grindelwald", "Mois": 7, "Mois_txt": "Juillet", "Statut": "🟢 Inscriptions ouvertes (très demandé)", "Distances": "16km, 35km, 51km, 101km", "Dist_defaut": 51},
+            {"Nom": "Wildstrubel", "Pays": "🇨🇭 Suisse", "Lieu": "Crans-Montana", "Mois": 9, "Mois_txt": "Septembre", "Statut": "🟢 Inscriptions ouvertes", "Distances": "25km, 50km, 70km, 113km", "Dist_defaut": 50},
+            # ITALIE
+            {"Nom": "Chianti Ultra Trail", "Pays": "🇮🇹 Italie", "Lieu": "Toscane", "Mois": 3, "Mois_txt": "Mars", "Statut": "🟢 Inscriptions ouvertes", "Distances": "20km, 42km, 73km, 100km", "Dist_defaut": 42},
+            {"Nom": "La Sportiva Lavaredo", "Pays": "🇮🇹 Italie", "Lieu": "Dolomites", "Mois": 6, "Mois_txt": "Juin", "Statut": "🟡 Sur tirage au sort / Inscriptions ouvertes", "Distances": "20km, 50km, 80km, 120km", "Dist_defaut": 50},
+            {"Nom": "Monte Rosa Epic Trail", "Pays": "🇮🇹 Italie", "Lieu": "Vallée d'Aoste", "Mois": 7, "Mois_txt": "Juillet", "Statut": "🟢 Inscriptions ouvertes", "Distances": "15km, 50km, 100km", "Dist_defaut": 50},
+            # ESPAGNE
+            {"Nom": "Val d'Aran (Major)", "Pays": "🇪🇸 Espagne", "Lieu": "Pyrénées", "Mois": 7, "Mois_txt": "Juillet", "Statut": "🟢 Ouvert (MAJOR = x2 Running Stones !)", "Distances": "15km, 30km, 55km, 110km, 163km", "Dist_defaut": 55},
+            {"Nom": "Tenerife Bluetrail", "Pays": "🇪🇸 Espagne", "Lieu": "Canaries", "Mois": 4, "Mois_txt": "Avril", "Statut": "🟢 Inscriptions ouvertes", "Distances": "24km, 47km, 73km, 110km", "Dist_defaut": 47},
+            {"Nom": "Mallorca by UTMB", "Pays": "🇪🇸 Espagne", "Lieu": "Majorque", "Mois": 11, "Mois_txt": "Novembre", "Statut": "🟠 Ouverture des inscriptions : Printemps", "Distances": "26km, 42km, 69km, 140km", "Dist_defaut": 69}
+        ]
+        
+        # On affiche la liste complète sans tirage au sort, groupée pour que ce soit clair
+        for i, course in enumerate(utmb_bdd):
+            mois_course = course["Mois"]
+            annee_course = annee_actuelle if mois_course >= aujourd_hui.month else annee_actuelle + 1
+            date_approx = pd.Timestamp(year=annee_course, month=mois_course, day=15)
+            
+            with st.container():
+                st.subheader(f"{course['Pays']} - {course['Nom']}")
+                col1, col2 = st.columns([2, 1])
+                with col1:
+                    st.write(f"📍 **Lieu :** {course['Lieu']}")
+                    st.write(f"📏 **Formats :** {course['Distances']}")
+                    st.write(f"📝 **Statut :** {course['Statut']}")
+                with col2:
+                    st.metric(label="Prochaine édition", value=f"{course['Mois_txt']} {annee_course}")
+                
+                if st.button(f"💎 Planifier mon objectif UTMB ({course['Dist_defaut']}km)", key=f"btn_utmb_{i}"):
+                    nouveau = pd.DataFrame({"Date": [date_approx.strftime("%Y-%m-%d")], "Titre": [course['Nom']], "Type": ["Compétition"], "Terrain": ["Trail"], "Distance (km)": [course['Dist_defaut']], "D+ (m)": ["-"], "Objectif (min)": [0]})
+                    df_planning = pd.concat([df_planning, nouveau], ignore_index=True)
+                    df_planning.to_csv(FICHIER_CSV, index=False)
+                    st.success(f"✅ Objectif UTMB ajouté au calendrier !")
+            st.write("---")
