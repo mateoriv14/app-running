@@ -336,42 +336,58 @@ elif menu == "📋 Planning":
     else:
         st.info("Ton calendrier est vide.")
 # ----------------------------------
-# PAGE 5 : INSPIRATIONS TRAIL (VERCORS)
+# PAGE 5 : INSPIRATIONS TRAIL (ALPES)
 # ----------------------------------
 elif menu == "🏔️ Inspirations Trail":
-    st.title("🏔️ Inspirations : Objectif Vercors")
-    st.info("Sélection de la semaine ! Voici 3 courses mythiques autour de Villard-de-Lans, idéales pour un objectif dans ~3 mois.")
+    st.title("🏔️ Inspirations : Objectif Isère")
+    st.info("Sélection de la semaine ! Voici 3 courses mythiques autour de Grenoble. L'application calcule automatiquement leur prochaine période.")
     
     import random
     
-    # Base de données locale des meilleurs trails du plateau
-    trails_vercors = [
-        {"Nom": "Ultra Trail du Vercors (UTV)", "Lieu": "Méaudre / Autrans", "Distances": "85km, 42km", "Dist_defaut": 42},
-        {"Nom": "Trail de la Fleur du Roy", "Lieu": "Corrençon-en-Vercors", "Distances": "15km, 25km", "Dist_defaut": 15},
-        {"Nom": "Trail des Arêtes", "Lieu": "Corrençon-en-Vercors", "Distances": "35km", "Dist_defaut": 35},
-        {"Nom": "Vercors Quest", "Lieu": "Villard-de-Lans", "Distances": "55km, 20km", "Dist_defaut": 20},
-        {"Nom": "Trail du Pic Saint-Michel", "Lieu": "Lans-en-Vercors", "Distances": "12km, 25km", "Dist_defaut": 25},
-        {"Nom": "Cross de la Moucherolle", "Lieu": "Villard-de-Lans", "Distances": "14km", "Dist_defaut": 14},
-        {"Nom": "Trail du Moucherotte", "Lieu": "Lans-en-Vercors", "Distances": "15km, 30km", "Dist_defaut": 15},
-        {"Nom": "Foulée Blanche Trail", "Lieu": "Autrans", "Distances": "10km, 20km", "Dist_defaut": 20},
-        {"Nom": "Trail des Murailles", "Lieu": "Saint-Martin-en-Vercors", "Distances": "22km", "Dist_defaut": 22},
-        {"Nom": "Trail de l'Aigle", "Lieu": "Lans-en-Vercors", "Distances": "26km", "Dist_defaut": 26}
+    # Base de données avec les VRAIS mois d'organisation (sans les liens web)
+    trails_bdd = [
+        # --- VERCORS ---
+        {"Nom": "Ultra Trail du Vercors (UTV)", "Lieu": "Méaudre", "Distances": "85km, 42km", "Dist_defaut": 42, "Mois": 9, "Mois_txt": "Septembre"},
+        {"Nom": "Trail de la Fleur du Roy", "Lieu": "Corrençon", "Distances": "14km, 24km", "Dist_defaut": 14, "Mois": 5, "Mois_txt": "Mai"},
+        {"Nom": "Trail des Murailles", "Lieu": "Saint-Martin", "Distances": "22km", "Dist_defaut": 22, "Mois": 5, "Mois_txt": "Mai"},
+        {"Nom": "Course de la Résistance", "Lieu": "Massif du Vercors", "Distances": "8km, 30km", "Dist_defaut": 30, "Mois": 5, "Mois_txt": "Mai"},
+        
+        # --- CHARTREUSE ---
+        {"Nom": "Trail du Grand Duc", "Lieu": "Massif de la Chartreuse", "Distances": "70km, 39km, 27km", "Dist_defaut": 39, "Mois": 6, "Mois_txt": "Juin"},
+        {"Nom": "Trail des 3 Couvents", "Lieu": "St-Laurent-du-Pont", "Distances": "13km, 24km, 50km", "Dist_defaut": 24, "Mois": 5, "Mois_txt": "Mai"},
+        
+        # --- TRIÈVES & SUD ISÈRE ---
+        {"Nom": "Passerelles du Monteynard", "Lieu": "Treffort (Trièves)", "Distances": "16km, 27km, 40km, 65km", "Dist_defaut": 27, "Mois": 7, "Mois_txt": "Juillet"},
+        {"Nom": "Taillefer Trail Fest", "Lieu": "La Morte (Taillefer)", "Distances": "21km, 50km", "Dist_defaut": 21, "Mois": 7, "Mois_txt": "Juillet"},
+        
+        # --- BELLEDONNE & GRENOBLE ---
+        {"Nom": "L'Échappée Belle", "Lieu": "Traversée de Belledonne", "Distances": "40km, 85km, 149km", "Dist_defaut": 40, "Mois": 8, "Mois_txt": "Août"},
+        {"Nom": "Ut4M", "Lieu": "Grenoble (4 Massifs)", "Distances": "20km, 40km, 100km, 160km", "Dist_defaut": 40, "Mois": 7, "Mois_txt": "Juillet"},
+        {"Nom": "Trail Grenoble Vizille", "Lieu": "Grenoble / Vizille", "Distances": "20km, 30km", "Dist_defaut": 20, "Mois": 4, "Mois_txt": "Avril"},
+        {"Nom": "Uriage Trail Belledonne", "Lieu": "Uriage-les-Bains", "Distances": "12km, 23km, 42km", "Dist_defaut": 23, "Mois": 9, "Mois_txt": "Septembre"}
     ]
     
-    # 1. On fige le hasard sur le numéro de la semaine actuelle
+    # 1. Tirage de la semaine
     semaine_actuelle = pd.Timestamp.now().isocalendar().week
     annee_actuelle = pd.Timestamp.now().year
     
     random.seed(f"{annee_actuelle}-{semaine_actuelle}")
-    selection = random.sample(trails_vercors, 3)
+    selection = random.sample(trails_bdd, 3)
     
-    # 2. Affichage des 3 courses
     aujourd_hui = pd.Timestamp.now().normalize()
     
+    # 2. Affichage avec calcul intelligent des dates
     for i, course in enumerate(selection):
-        # On simule une date à ~3 mois (entre 80 et 100 jours)
-        jours_plus = random.randint(80, 100)
-        date_course = aujourd_hui + pd.Timedelta(days=jours_plus)
+        mois_course = course["Mois"]
+        annee_course = aujourd_hui.year
+        
+        # Si le mois de la course est déjà passé cette année, on cible l'année prochaine
+        if mois_course < aujourd_hui.month:
+            annee_course += 1
+            
+        # On définit une date approximative (le 15 du mois habituel)
+        date_approx = pd.Timestamp(year=annee_course, month=mois_course, day=15)
+        jours_restants = (date_approx - aujourd_hui).days
         
         with st.container():
             st.subheader(f"🌲 {course['Nom']}")
@@ -380,13 +396,15 @@ elif menu == "🏔️ Inspirations Trail":
             with col1:
                 st.write(f"📍 **Lieu :** {course['Lieu']}")
                 st.write(f"📏 **Formats :** {course['Distances']}")
+                
             with col2:
-                st.metric(label="Date ciblée", value=date_course.strftime("%d/%m/%Y"), delta=f"Dans {jours_plus} jours", delta_color="off")
+                # Affichage de la vraie période au lieu d'une date bidon
+                st.metric(label="Période estimée", value=f"Mi-{course['Mois_txt']} {annee_course}", delta=f"Dans ~{jours_restants} jours", delta_color="off")
             
-            # Bouton magique pour l'ajouter directement à ton planning
-            if st.button(f"➕ Ajouter au planning (Format {course['Dist_defaut']}km)", key=f"btn_trail_{i}"):
+            # Bouton d'ajout au planning (il ajoute la date approximative)
+            if st.button(f"➕ Pré-planifier le {date_approx.strftime('%d/%m/%Y')} (Format {course['Dist_defaut']}km)", key=f"btn_trail_{i}"):
                 nouveau = pd.DataFrame({
-                    "Date": [date_course.strftime("%Y-%m-%d")], 
+                    "Date": [date_approx.strftime("%Y-%m-%d")], 
                     "Titre": [course['Nom']], 
                     "Type": ["Compétition"], 
                     "Terrain": ["Trail"], 
@@ -396,6 +414,6 @@ elif menu == "🏔️ Inspirations Trail":
                 })
                 df_planning = pd.concat([df_planning, nouveau], ignore_index=True)
                 df_planning.to_csv(FICHIER_CSV, index=False)
-                st.success(f"✅ {course['Nom']} ajouté à ton calendrier !")
+                st.success(f"✅ Objectif ajouté ! Tu pourras corriger la date exacte dans ton planning plus tard.")
         
         st.write("---")
