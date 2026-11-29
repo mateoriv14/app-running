@@ -9,40 +9,51 @@ from garminconnect import Garmin
 # ==========================================
 st.set_page_config(page_title="Mon Running", page_icon="🏃‍♂️", layout="wide")
 
-# Injection CSS : Cacher les éléments Streamlit (Hamburger, Header, Footer) et styliser le menu
+# Injection CSS : Cacher les éléments Streamlit et GROSSIR le menu latéral
 st.markdown("""
     <style>
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
-        header {visibility: hidden;}
+        /* J'ai supprimé la ligne 'header' ici pour que tu puisses ouvrir le menu ! */
+        
         /* Remonter le contenu tout en haut de l'écran */
         .block-container { 
             padding-top: 2rem; 
             padding-bottom: 2rem; 
         }
-        /* Styliser la barre de navigation pour ressembler à une appli mobile */
-        div.row-widget.stRadio > div { 
-            flex-direction: row; 
-            justify-content: space-around; 
-            background-color: #1E1E1E; /* Fond gris foncé élégant */
-            padding: 10px; 
-            border-radius: 12px; 
+        
+        /* GROSSIR LE MENU LATÉRAL POUR LES DOIGTS SUR MOBILE */
+        [data-testid="stSidebar"] div[role="radiogroup"] p {
+            font-size: 1.6rem !important; 
+            padding: 12px 0px; 
+            font-weight: bold;
         }
     </style>
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 2. INITIALISATION ET CONNEXION GARMIN
+# 2. INITIALISATION ET SÉCURITÉ INVISIBLE
 # ==========================================
+# On mémorise si l'application est déverrouillée pour cacher le mot de passe
+if "app_deverouillee" not in st.session_state:
+    st.session_state.app_deverouillee = False
+
+# Si ce n'est pas déverrouillé, on affiche la demande et on bloque le reste
+if not st.session_state.app_deverouillee:
+    st.title("🔒 App Privée")
+    mot_de_passe = st.text_input("🔐 Mot de passe :", type="password")
+    if mot_de_passe == "Celia2001*":
+        st.session_state.app_deverouillee = True
+        st.rerun() # On rafraîchit la page : le champ de mot de passe va disparaître !
+    elif mot_de_passe != "":
+        st.warning("Mot de passe incorrect.")
+    st.stop() # On empêche le chargement du reste de l'appli
+
 @st.cache_resource
 def connecter_garmin(email, mdp):
     client = Garmin(email, mdp)
     client.login()
     return client
-
-mot_de_passe = st.text_input("🔐 Mot de passe de l'application :", type="password")
-if mot_de_passe != "Celia2001*":
-    st.stop()
 
 if "garmin_client" not in st.session_state:
     st.session_state.garmin_client = None
@@ -66,15 +77,14 @@ else:
     df_rpe = pd.DataFrame(columns=["Date", "RPE", "Ressenti"])
 
 # ==========================================
-# 4. BARRE DE NAVIGATION MOBILE
+# 4. BARRE DE NAVIGATION LATÉRALE (XXL)
 # ==========================================
-menu = st.radio(
-    "Navigation", 
+st.sidebar.title("🏃‍♂️ Menu")
+menu = st.sidebar.radio(
+    "Où veux-tu aller ?", 
     ["🏠 Accueil", "📈 Évolution", "➕ Planifier", "📋 Planning"],
-    horizontal=True,
     label_visibility="collapsed"
 )
-st.write("---")
 
 # ==========================================
 # 5. LOGIQUE DES PAGES
